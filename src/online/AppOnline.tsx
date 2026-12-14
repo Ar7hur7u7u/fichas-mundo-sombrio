@@ -1,8 +1,9 @@
 import { useRota } from '../lib/rota.ts'
+import { EditarOnline } from './EditarOnline.tsx'
+import { EditorFicha } from './EditorFicha.tsx'
 import { FichaOnline } from './FichaOnline.tsx'
 import { ListaOnline } from './ListaOnline.tsx'
 import { Login } from './Login.tsx'
-import { NovaFicha } from './NovaFicha.tsx'
 import { Usuarios } from './Usuarios.tsx'
 import { useSessao } from './useSessao.ts'
 
@@ -17,7 +18,9 @@ export function AppOnline() {
 
   const { perfil } = sessao
   if (rota === '') return <ListaOnline perfil={perfil} />
-  if (rota === 'nova') return <NovaFicha />
+  if (rota === 'nova') return <EditorFicha key="nova" perfil={perfil} />
+  if (rota === 'nova-npc' && perfil.papel === 'mestre') return <EditorFicha key="npc" perfil={perfil} npc />
   if (rota === 'usuarios') return <Usuarios eu={perfil} />
+  if (rota.endsWith('/editar')) return <EditarOnline key={rota} slug={rota.slice(0, -'/editar'.length)} perfil={perfil} />
   return <FichaOnline key={rota} slug={rota} perfil={perfil} />
 }
