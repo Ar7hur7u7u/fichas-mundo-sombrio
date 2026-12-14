@@ -1,6 +1,8 @@
 import { useRota } from '../lib/rota.ts'
+import { Auditoria } from './Auditoria.tsx'
 import { EditarOnline } from './EditarOnline.tsx'
 import { EditorFicha } from './EditorFicha.tsx'
+import { FaixaSuporte } from './FaixaSuporte.tsx'
 import { FichaOnline } from './FichaOnline.tsx'
 import { ListaOnline } from './ListaOnline.tsx'
 import { Login } from './Login.tsx'
@@ -16,11 +18,27 @@ export function AppOnline() {
   if (sessao.tipo === 'deslogado') return <Login erroLink={sessao.erroLink} />
   if (sessao.tipo === 'erro') return <main style={{ padding: '1.5rem' }}>Erro ao carregar seu perfil: {sessao.mensagem}</main>
 
-  const { perfil } = sessao
-  if (rota === '') return <ListaOnline perfil={perfil} />
-  if (rota === 'nova') return <EditorFicha key="nova" perfil={perfil} />
-  if (rota === 'nova-npc' && perfil.papel === 'mestre') return <EditorFicha key="npc" perfil={perfil} npc />
-  if (rota === 'usuarios') return <Usuarios eu={perfil} />
-  if (rota.endsWith('/editar')) return <EditarOnline key={rota} slug={rota.slice(0, -'/editar'.length)} perfil={perfil} />
-  return <FichaOnline key={rota} slug={rota} perfil={perfil} />
+  // No modo suporte, `perfil` é o usuário visto: o banco já devolve os dados dele.
+  const { perfil, real, suporte, recarregar } = sessao
+  const somenteLeitura = !!suporte && !suporte.permite_edicao
+  const podeVerAuditoria = !suporte && (real.admin || real.papel === 'mestre')
+  const bloqueado = <main style={{ padding: '1.5rem' }}>Modo suporte em somente leitura. <a href="#/">Voltar</a></main>
+
+  let tela
+  if (rota === '') tela = <ListaOnline perfil={perfil} auditoria={podeVerAuditoria} somenteLeitura={somenteLeitura} />
+  else if (rota === 'nova') tela = somenteLeitura ? bloqueado : <EditorFicha key="nova" perfil={perfil} />
+  else if (rota === 'nova-npc' && perfil.papel === 'mestre') tela = somenteLeitura ? bloqueado : <EditorFicha key="npc" perfil={perfil} npc />
+  else if (rota === 'usuarios' && !suporte) tela = <Usuarios eu={perfil} aoEntrarEmSuporte={recarregar} />
+  else if (rota === 'auditoria' && podeVerAuditoria) tela = <Auditoria />
+  else if (rota.endsWith('/editar'))
+    tela = somenteLeitura ? bloqueado : <EditarOnline key={rota} slug={rota.slice(0, -'/editar'.length)} perfil={perfil} />
+  else tela = <FichaOnline key={rota} slug={rota} perfil={perfil} somenteLeitura={somenteLeitura} />
+
+  return (
+    <>
+      {suporte && <FaixaSuporte visto={perfil} suporte={suporte} aoMudar={recarregar} />}
+      {/* key: ao entrar/sair do suporte, a tela recarrega os dados do novo usuário efetivo */}
+      <div key={`${perfil.id}:${suporte?.permite_edicao ?? ''}`}>{tela}</div>
+    </>
+  )
 }

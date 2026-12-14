@@ -16,6 +16,7 @@ Dono do projeto: Arthur (joga o **Dakota**). Estudante de Engenharia de Software
 - **Fase 2 (em andamento; especificação do Arthur de 2026-12-14):** Supabase, login só por link mágico (`token_hash`), só convidados. Níveis: `jogador`, `mestre` e host (`admin = true`, um só, imposto pelo banco; só muda pelo SQL Editor; não muda o próprio papel). Código em `src/online/`, banco em `supabase/migrations/` (nunca edite migração já aplicada: crie a próxima), passo a passo em `docs/supabase.md`. Sem `.env.local` o site roda no modo da fase 1.
 - Visibilidade no modo online é garantida no banco (RLS, triggers, funções): parte `publico` em `fichas.dados`, blocos `jogador`/`mestre` em `fichas_privado`. Toda regra de acesso precisa de teste em `supabase/rls.test.ts`.
 - Fichas no modo online: jogador cria e edita a própria (uma PJ ativa; arquiva, não apaga); mestra edita todas, cria NPC (pode ocultar) e blocos `mestre`. Histórico automático e imutável em `historico_fichas` (trigger). `data/personagens/*.json` vira só seed/importação.
+- Modo suporte (só host): `suporte_entrar`/`suporte_sair`; políticas usam `usuario_efetivo()`, não `auth.uid()`. Sem "permitir edição" nada grava; tudo auditado em `auditoria_suporte` (mestra lê). Toda política nova deve usar `usuario_efetivo()`.
 - **Repositório público: nenhum e-mail real em arquivo versionado.** Convites reais só em `supabase/seed.local.sql` (gitignored; modelo em `supabase/seed.exemplo.sql`). `npm run checar-emails` roda no CI; nos testes e docs use só `@exemplo.com`.
 
 ## Sistema da mesa
