@@ -26,3 +26,8 @@ dist-ssr
 # Conteúdo de mestre: nunca vai para o git nem para o build (skill guardiao-de-spoiler)
 data/privado/*
 !data/privado/LEIA-ME.md
+
+# Seed com e-mails reais da mesa: nunca vai para o git (o repositório é público)
+supabase/seed.local.sql
+supabase/*.local.sql
+.env.local

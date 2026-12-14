@@ -1,12 +1,16 @@
 // Testa as regras de acesso (RLS) da migração num Postgres em memória (PGlite).
 // Garante, no banco, o que a skill guardiao-de-spoiler exige.
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 const ler = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 const SIMULADO = ler('./teste/auth-simulado.sql')
-const MIGRACAO = ler('./migrations/0001_fichas_online.sql')
+// Todas as migrações, em ordem, como o Supabase aplica.
+const MIGRACOES = readdirSync(new URL('./migrations/', import.meta.url))
+  .filter((a) => a.endsWith('.sql'))
+  .sort()
+  .map((a) => ler(`./migrations/${a}`))
 
 const ARTHUR = '00000000-0000-0000-0000-00000000000a'
 const MARTA = '00000000-0000-0000-0000-00000000000b'
@@ -23,7 +27,7 @@ async function como<T = Record<string, unknown>>(id: string | 'auth', sql: strin
   try {
     return (await db.query<T>(sql, params)).rows
   } finally {
-    await db.exec('reset role')
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false)`)
   }
 }
 
@@ -32,7 +36,7 @@ const ficha = (slug: string) => JSON.stringify({ slug, nome: slug, visibilidade:
 beforeEach(async () => {
   db = new PGlite()
   await db.exec(SIMULADO)
-  await db.exec(MIGRACAO)
+  for (const m of MIGRACOES) await db.exec(m)
   // Usuários criados pelo Supabase (o gatilho cria os perfis); Arthur é admin, Marta é mestra.
   await db.exec(`
     insert into auth.users values ('${ARTHUR}', 'Arthur@exemplo.com'), ('${MARTA}', 'marta@exemplo.com'), ('${OUTRO}', 'outro@exemplo.com'), ('${BIA}', 'bia@exemplo.com');
@@ -69,7 +73,8 @@ describe('perfis e convites', () => {
   })
 
   it('só o admin muda papel', async () => {
-    await como(OUTRO, `update public.perfis set papel = 'mestre', admin = true where id = '${OUTRO}'`)
+    await expect(como(OUTRO, `update public.perfis set papel = 'mestre', admin = true where id = '${OUTRO}'`)).rejects.toThrow()
+    await como(OUTRO, `update public.perfis set papel = 'mestre' where id = '${OUTRO}'`)
     const [p] = await como<{ papel: string; admin: boolean }>(OUTRO, 'select papel, admin from public.perfis')
     expect(p).toEqual({ papel: 'jogador', admin: false })
 
@@ -79,7 +84,7 @@ describe('perfis e convites', () => {
   })
 
   it('admin não remove o próprio admin', async () => {
-    await expect(como(ARTHUR, `update public.perfis set admin = false where id = '${ARTHUR}'`)).rejects.toThrow(/admin/)
+    await expect(como(ARTHUR, `update public.perfis set admin = false where id = '${ARTHUR}'`)).rejects.toThrow()
   })
 
   it('ninguém muda o próprio e-mail', async () => {
@@ -244,5 +249,44 @@ describe('permissões explícitas (sem acesso automático da API)', () => {
       { relname: 'fichas_privado', relrowsecurity: true },
       { relname: 'perfis', relrowsecurity: true },
     ])
+  })
+})
+
+// Pedido do Arthur (2026-12-14): convite com papel, um só host, host não mexe em si mesmo.
+describe('convites com papel e host único', () => {
+  it('convidado como mestre já nasce mestre no primeiro login', async () => {
+    await como(ARTHUR, `insert into public.convites (email, papel) values ('nova.mestra@exemplo.com', 'mestre')`)
+    const NOVA = '00000000-0000-0000-0000-0000000000ee'
+    await db.exec(`insert into auth.users values ('${NOVA}', 'Nova.Mestra@exemplo.com')`)
+    const [p] = await como<{ papel: string; admin: boolean }>(NOVA, 'select papel, admin from public.perfis')
+    expect(p).toEqual({ papel: 'mestre', admin: false })
+  })
+
+  it('não é possível criar um segundo admin, nem pelo SQL Editor', async () => {
+    await expect(db.exec(`update public.perfis set admin = true where id = '${MARTA}'`)).rejects.toThrow(/um_so_host/)
+  })
+
+  it('o site não dá nem tira admin de ninguém (nem o host)', async () => {
+    await expect(como(ARTHUR, `update public.perfis set admin = true where id = '${OUTRO}'`)).rejects.toThrow()
+    await expect(como(ARTHUR, `update public.perfis set admin = false where id = '${ARTHUR}'`)).rejects.toThrow()
+  })
+
+  it('o host não muda o próprio papel', async () => {
+    await como(ARTHUR, `update public.perfis set papel = 'mestre' where id = '${ARTHUR}'`)
+    const [p] = await como<{ papel: string }>(ARTHUR, `select papel from public.perfis where id = '${ARTHUR}'`)
+    expect(p.papel).toBe('jogador')
+  })
+
+  it('o host muda o papel dos outros; ninguém mais muda', async () => {
+    await como(MARTA, `update public.perfis set papel = 'jogador' where id = '${OUTRO}'`)
+    await como(ARTHUR, `update public.perfis set papel = 'mestre' where id = '${BIA}'`)
+    const [bia] = await como<{ papel: string }>(BIA, 'select papel from public.perfis')
+    expect(bia.papel).toBe('mestre')
+  })
+
+  it('SQL Editor (sem usuário logado) ainda troca o host', async () => {
+    await db.exec(`update public.perfis set admin = false where id = '${ARTHUR}'; update public.perfis set admin = true where id = '${MARTA}'`)
+    const { rows } = await db.query<{ id: string }>('select id from public.perfis where admin')
+    expect(rows).toEqual([{ id: MARTA }])
   })
 })
