@@ -10,7 +10,8 @@
 .grade5 input { text-align: center; padding: 0.5rem 0.25rem; }
 .linha { display: flex; gap: 0.5rem; align-items: end; }
 .linha > :first-child { flex: 1; }
-.linha .campo:nth-child(2) { width: 6.5rem; }
+.linha .campo:nth-child(2) { width: 7.5rem; }
+.linha { flex-wrap: wrap; }
 
 .botao {
   min-height: 44px; padding: 0 1.25rem; border-radius: 0.5rem; cursor: pointer;

@@ -4,19 +4,23 @@ import s from './Online.module.css'
 import { supabase } from './supabase.ts'
 import type { Perfil } from './useSessao.ts'
 
-type Convite = { email: string; criado_em: string }
+type Convite = { email: string; papel: Perfil['papel']; criado_em: string }
 
-/** Tela do admin: convites e papéis dos usuários. A RLS garante que só o admin lê e altera. */
+/**
+ * Tela do host: convites e papéis dos usuários. A RLS garante que só o host lê e altera.
+ * admin não é editável aqui (só pelo SQL Editor), e o host não muda o próprio papel.
+ */
 export function Usuarios({ eu }: { eu: Perfil }) {
   const [perfis, setPerfis] = useState<Perfil[]>([])
   const [convites, setConvites] = useState<Convite[]>([])
   const [novo, setNovo] = useState('')
+  const [novoPapel, setNovoPapel] = useState<Perfil['papel']>('jogador')
   const [erro, setErro] = useState<string | null>(null)
 
   const carregar = useCallback(async () => {
     const [p, c] = await Promise.all([
       supabase!.from('perfis').select('id, email, papel, admin').order('email'),
-      supabase!.from('convites').select('email, criado_em').order('email'),
+      supabase!.from('convites').select('email, papel, criado_em').order('email'),
     ])
     setErro(p.error?.message ?? c.error?.message ?? null)
     setPerfis((p.data as Perfil[]) ?? [])
@@ -34,15 +38,15 @@ export function Usuarios({ eu }: { eu: Perfil }) {
     }
   }, [carregar])
 
-  async function alterar(id: string, mudanca: Partial<Pick<Perfil, 'papel' | 'admin'>>) {
-    const { error } = await supabase!.from('perfis').update(mudanca).eq('id', id)
+  async function alterarPapel(id: string, papel: Perfil['papel']) {
+    const { error } = await supabase!.from('perfis').update({ papel }).eq('id', id)
     if (error) setErro(error.message)
     await carregar()
   }
 
   async function convidar(e: FormEvent) {
     e.preventDefault()
-    const { error } = await supabase!.from('convites').insert({ email: novo.trim().toLowerCase() })
+    const { error } = await supabase!.from('convites').insert({ email: novo.trim().toLowerCase(), papel: novoPapel })
     if (error) setErro(error.code === '23505' ? 'Esse e-mail já está convidado.' : error.message)
     else setNovo('')
     await carregar()
@@ -54,7 +58,7 @@ export function Usuarios({ eu }: { eu: Perfil }) {
     await carregar()
   }
 
-  if (!eu.admin) return <main className={f.pagina}><p>Só o admin acessa esta página.</p></main>
+  if (!eu.admin) return <main className={f.pagina}><p>Só o host acessa esta página.</p></main>
 
   const cadastrados = new Set(perfis.map((p) => p.email))
 
@@ -62,36 +66,37 @@ export function Usuarios({ eu }: { eu: Perfil }) {
     <main className={f.pagina}>
       <a className={f.voltar} href="#/">← Personagens</a>
       <header className={f.topo}>
-        <p className={f.sobretitulo}>Admin</p>
+        <p className={f.sobretitulo}>Host</p>
         <h1 className={f.titulo}>Usuários</h1>
       </header>
       {erro && <p className={s.aviso} role="alert">{erro}</p>}
 
       <section className={f.secao}>
         <h2>Cadastrados</h2>
-        <p className={s.dica}>"Mestre" vê os segredos de todas as fichas. "Admin" só gerencia usuários e convites.</p>
+        <p className={s.dica}>"Mestre" vê os segredos de todas as fichas. Host é só você: só muda pelo SQL Editor.</p>
         <table className={s.tabela}>
           <thead>
-            <tr><th>E-mail</th><th>Papel</th><th>Admin</th></tr>
+            <tr><th>E-mail</th><th>Papel</th></tr>
           </thead>
           <tbody>
             {perfis.map((p) => (
               <tr key={p.id}>
-                <td>{p.email}{p.id === eu.id && ' (você)'}</td>
                 <td>
-                  <select aria-label={`Papel de ${p.email}`} value={p.papel} onChange={(e) => alterar(p.id, { papel: e.target.value as Perfil['papel'] })}>
+                  {p.email}
+                  {p.admin && <span className={s.selo}>host</span>}
+                  {p.id === eu.id && ' (você)'}
+                </td>
+                <td>
+                  <select
+                    aria-label={`Papel de ${p.email}`}
+                    value={p.papel}
+                    disabled={p.id === eu.id}
+                    title={p.id === eu.id ? 'O host não altera o próprio papel.' : undefined}
+                    onChange={(e) => alterarPapel(p.id, e.target.value as Perfil['papel'])}
+                  >
                     <option value="jogador">Jogador</option>
                     <option value="mestre">Mestre</option>
                   </select>
-                </td>
-                <td>
-                  <input
-                    type="checkbox"
-                    aria-label={`${p.email} é admin`}
-                    checked={p.admin}
-                    disabled={p.id === eu.id}
-                    onChange={(e) => alterar(p.id, { admin: e.target.checked })}
-                  />
                 </td>
               </tr>
             ))}
@@ -107,13 +112,20 @@ export function Usuarios({ eu }: { eu: Perfil }) {
             <span>E-mail</span>
             <input type="email" required value={novo} onChange={(e) => setNovo(e.target.value)} />
           </label>
+          <label className={s.campo}>
+            <span>Papel</span>
+            <select value={novoPapel} onChange={(e) => setNovoPapel(e.target.value as Perfil['papel'])}>
+              <option value="jogador">Jogador</option>
+              <option value="mestre">Mestre</option>
+            </select>
+          </label>
           <button className={s.botao}>Convidar</button>
         </form>
         <ul className={f.lista} style={{ marginTop: '0.75rem' }}>
           {convites.map((c) => (
             <li key={c.email} className={f.linhaRecurso}>
               <span>
-                {c.email}
+                {c.email} · {c.papel === 'mestre' ? 'Mestre' : 'Jogador'}
                 {cadastrados.has(c.email) ? <span className={s.selo}>entrou</span> : <span className={s.selo}>aguardando</span>}
               </span>
               <button type="button" className={f.botaoSecundario} onClick={() => desconvidar(c.email)}>Remover</button>

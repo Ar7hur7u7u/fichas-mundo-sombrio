@@ -33,7 +33,7 @@ export function ListaOnline({ perfil }: { perfil: Perfil }) {
           <span className={s.quem}>
             {perfil.email}
             {perfil.papel === 'mestre' && <span className={s.selo}>mestre</span>}
-            {perfil.admin && <span className={s.selo}>admin</span>}
+            {perfil.admin && <span className={s.selo}>host</span>}
           </span>
           {perfil.admin && <a className={s.botaoLink} href="#/usuarios">Usuários</a>}
           <button type="button" className={f.botaoSecundario} onClick={() => supabase!.auth.signOut()}>Sair</button>

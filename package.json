@@ -9,7 +9,8 @@
     "validar": "node scripts/validar.ts",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "checar-emails": "node scripts/checar-emails.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

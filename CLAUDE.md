@@ -13,8 +13,9 @@ Dono do projeto: Arthur (joga o **Dakota**). Estudante de Engenharia de Software
 - Dados das fichas em **JSON versionado** em `data/personagens/` — o repositório é a fonte da verdade.
 - Estado de sessão (PV atual, PE gasto, condições) salvo em `localStorage` por personagem, com botão "Resetar para a ficha".
 - Deploy estático (GitHub Pages ou Vercel).
-- **Fase 2 (em andamento, decidida pelo Arthur em 2026-12-14):** Supabase com login por link mágico, só convidados entram, admin (Arthur) gerencia papéis `mestre`/`jogador` e convites. Código em `src/online/`, banco em `supabase/migrations/`, passo a passo em `docs/supabase.md`. Sem `.env.local` o site roda no modo da fase 1 (JSON do repositório).
-- No modo online a visibilidade é garantida pela RLS: parte `publico` em `fichas.dados`, blocos `jogador`/`mestre` em `fichas_privado`. Admin não vê bloco `mestre` (só o papel Mestre). Toda mudança de regra de acesso precisa de teste em `supabase/rls.test.ts`.
+- **Fase 2 (em andamento; especificação do Arthur de 2026-12-14):** Supabase, login só por link mágico (`token_hash`), só convidados. Níveis: `jogador`, `mestre` e host (`admin = true`, um só, imposto pelo banco; só muda pelo SQL Editor; não muda o próprio papel). Código em `src/online/`, banco em `supabase/migrations/` (nunca edite migração já aplicada: crie a próxima), passo a passo em `docs/supabase.md`. Sem `.env.local` o site roda no modo da fase 1.
+- Visibilidade no modo online é garantida no banco (RLS, triggers, funções): parte `publico` em `fichas.dados`, blocos `jogador`/`mestre` em `fichas_privado`. Toda regra de acesso precisa de teste em `supabase/rls.test.ts`.
+- **Repositório público: nenhum e-mail real em arquivo versionado.** Convites reais só em `supabase/seed.local.sql` (gitignored; modelo em `supabase/seed.exemplo.sql`). `npm run checar-emails` roda no CI; nos testes e docs use só `@exemplo.com`.
 
 ## Sistema da mesa
 - Base: **Ordem Paranormal**, com alterações da mestra. d20 para rolagens de simulação.
@@ -59,5 +60,6 @@ npm install
 npm run dev       # servidor local
 npm run build
 npm run validar   # valida todas as fichas contra o schema
+npm run checar-emails  # nenhum e-mail real em arquivo versionado
 npm test          # testes (vitest)
 ```

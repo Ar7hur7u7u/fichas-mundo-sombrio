@@ -12,7 +12,7 @@ export function AppOnline() {
   const rota = useRota()
 
   if (sessao.tipo === 'carregando') return <main style={{ padding: '1.5rem' }}>Carregando…</main>
-  if (sessao.tipo === 'deslogado') return <Login />
+  if (sessao.tipo === 'deslogado') return <Login erroLink={sessao.erroLink} />
   if (sessao.tipo === 'erro') return <main style={{ padding: '1.5rem' }}>Erro ao carregar seu perfil: {sessao.mensagem}</main>
 
   const { perfil } = sessao

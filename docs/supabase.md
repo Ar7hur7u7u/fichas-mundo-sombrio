@@ -1,61 +1,72 @@
 # Configurar o Supabase (modo online com login)
 
-Decidido pelo Arthur em 2026-12-14: Supabase, link mágico por e-mail, só convidados entram,
-o admin (Arthur) gerencia papéis e convites pelo site.
+Decisões do Arthur (2026-12-14): Supabase, login só por link mágico (sem senha), só convidados
+entram, três níveis: **jogador**, **mestre** e **host** (admin, só o Arthur, com papel jogador).
 
 Quem faz cada passo: **o Arthur** (conta e painel são dele). A chave secreta (`service_role`/secret)
 nunca vai para o site nem para o git: o site só usa a chave pública.
 
-## 1. Criar o projeto
-1. Crie a conta em supabase.com e um projeto novo (plano grátis serve).
-2. Anote a **URL do projeto** e a **chave pública** (publishable ou anon), em *Project Settings > API* (ou no botão *Connect*).
+## 1. Projeto
+Crie o projeto (plano grátis serve) e anote a **URL** e a **chave pública** (publishable),
+em *Project Settings > API* (ou no botão *Connect*).
 
-## 2. Criar as tabelas e as regras de acesso
-1. No painel, abra *SQL Editor*, cole todo o conteúdo de `supabase/migrations/0001_fichas_online.sql` e rode.
-2. O projeto tem o acesso automático da API a tabelas novas desligado: a migração concede cada permissão explicitamente (e o usuário deslogado não recebe nenhuma). Não ligue o acesso automático.
-3. Ainda no SQL Editor, convide a si mesmo (troque pelo seu e-mail):
-   ```sql
-   insert into public.convites (email) values ('seu-email@exemplo.com');
-   ```
+O projeto tem o acesso automático da API a tabelas novas **desligado** e o RLS automático ligado:
+as migrações concedem cada permissão explicitamente. Não ligue o acesso automático.
 
-## 3. Barrar quem não foi convidado
-*Authentication > Hooks* > **Before User Created** > tipo *Postgres* > schema `public`, função
-`barrar_nao_convidado`. Salve e deixe ativado.
-Sem este passo, qualquer pessoa com o link do site consegue criar conta.
+## 2. Migrações
+No *SQL Editor*, rode **em ordem** cada arquivo de `supabase/migrations/` que ainda não rodou
+(`0001_...`, `0002_...`). Cada um roda uma vez só.
 
-## 4. Envio de e-mail (obrigatório para os jogadores)
-O e-mail padrão do Supabase só envia para membros da equipe do projeto e no máximo 2 por hora.
-Para os jogadores receberem o link mágico, configure um SMTP próprio em
-*Authentication > Emails > SMTP Settings* (ex.: Resend, Brevo, Postmark, que têm plano grátis).
-Opcional: traduza o modelo do e-mail "Magic Link" em *Authentication > Emails > Templates*.
+## 3. Convites (seed local, fora do git)
+O repositório é público: **nenhum e-mail real** vai para arquivo versionado (o CI barra).
+1. Copie `supabase/seed.exemplo.sql` para `supabase/seed.local.sql` (está no `.gitignore`).
+2. Preencha os e-mails reais e o papel de cada um (`jogador` ou `mestre`).
+3. Cole no SQL Editor e rode. Pode rodar de novo: atualiza o papel do convite.
 
-## 5. Endereços permitidos
+No primeiro login, o perfil nasce com o papel do convite.
+
+## 4. Barrar quem não foi convidado
+*Authentication > Hooks* > **Before User Created** > *Postgres* > schema `public`, função
+`barrar_nao_convidado`.
+
+## 5. E-mail (SMTP)
+O e-mail padrão do Supabase só envia para a equipe do projeto e no máximo 2 por hora.
+Configure um SMTP em *Authentication > Emails > SMTP Settings*. Com Gmail: `smtp.gmail.com`,
+porta `465`, usuário = o e-mail, senha = uma **senha de app** do Google (exige verificação em
+duas etapas na conta).
+
+## 6. URLs e template do link mágico
 *Authentication > URL Configuration*:
-- **Site URL**: o endereço do site publicado (ex.: `https://SEU-USUARIO.github.io/fichas-mundo-sombrio/`).
-- **Redirect URLs**: o mesmo endereço e `http://localhost:5173/` (para testar com `npm run dev`).
+- **Site URL:** `https://ar7hur7u7u.github.io/fichas-mundo-sombrio/`
+- **Redirect URLs:** `https://ar7hur7u7u.github.io/fichas-mundo-sombrio/**` e `http://localhost:5173/**`
 
-## 6. Ligar o site ao projeto
-1. Copie `.env.example` para `.env.local` e preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
-2. No GitHub: *Settings > Secrets and variables > Actions > Secrets*, com os mesmos dois nomes. O workflow `deploy.yml` lê de lá no build.
-3. `npm run dev`, entre com o seu e-mail e clique no link que chegar.
-
-## 7. Virar admin
-Depois do primeiro login (o perfil é criado nessa hora), no SQL Editor:
-```sql
-update public.perfis set admin = true where email = 'seu-email@exemplo.com';
+*Authentication > Emails > Templates*: nos modelos **Magic Link** e **Confirm signup** (o primeiro
+login de um convidado usa este), o link precisa ser:
+```html
+<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Entrar no Mundo Sombrio</a>
 ```
-Recarregue o site: aparece o botão **Usuários**. Lá você convida e-mails e define quem é
-**Mestre** (vê os segredos de todas as fichas) ou **Jogador**.
+Por quê: o site roteia por `#/...`, e o link padrão devolve a sessão no `#`. Com `token_hash` o site
+troca o token pela sessão (`src/online/supabase.ts`) e o link funciona mesmo aberto noutro navegador
+(app de e-mail do celular). O link vale uma vez só.
 
-## Quem vê o quê (garantido pelo banco, não só pela tela)
+## 7. Ligar o site
+- Local: `.env.local` (fora do git) com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
+- GitHub: os mesmos nomes em *Settings > Secrets and variables > Actions > Secrets*.
+
+## 8. Virar host
+Depois do seu primeiro login, no SQL Editor:
+```sql
+update public.perfis set admin = true where email = 'SEU-EMAIL';
+```
+O banco aceita **um só** host (índice `um_so_host`). O site não dá nem tira admin, e o host não
+muda o próprio papel. Trocar de host: tire o admin de um e dê ao outro, pelo SQL Editor.
+
+## Quem pode o quê (garantido pelo banco, testado em `supabase/rls.test.ts`)
 | | Parte pública | Bloco "jogador" | Bloco "mestre" | Usuários e convites |
 |---|---|---|---|---|
 | Jogador | lê todas; edita a sua | só da própria ficha | não | só o próprio perfil |
 | Mestre | lê e edita todas | todas | todas | só o próprio perfil |
-| Admin | como o papel dele | como o papel dele | como o papel dele | vê e altera |
-
-Admin não dá acesso a segredo de trama: para ver blocos "mestre", o papel precisa ser Mestre.
-As regras estão testadas em `supabase/rls.test.ts` (`npm test`, roda num Postgres em memória).
+| Host | como jogador | como jogador | não | vê; muda o papel dos outros |
 
 ## Plano grátis
 Projeto sem uso por 7 dias é pausado; reative em um clique no painel.

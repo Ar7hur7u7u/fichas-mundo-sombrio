@@ -24,6 +24,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run checar-emails
       - run: npm run validar
       - run: npm test
       - run: npm run build
