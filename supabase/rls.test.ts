@@ -233,7 +233,7 @@ describe('jogador não lê segredo alheio', () => {
 
 describe('permissões explícitas (sem acesso automático da API)', () => {
   it('deslogado (anon) não tem permissão em nenhuma tabela', async () => {
-    for (const t of ['perfis', 'convites', 'fichas', 'fichas_privado']) {
+    for (const t of ['perfis', 'convites', 'fichas', 'fichas_privado', 'historico_fichas', 'auditoria_suporte']) {
       await db.exec('set role anon')
       await expect(db.query(`select 1 from public.${t}`)).rejects.toThrow(/permission denied/)
       await db.exec('reset role')
@@ -245,6 +245,7 @@ describe('permissões explícitas (sem acesso automático da API)', () => {
       `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by 1`,
     )
     expect(rows).toEqual([
+      { relname: 'auditoria_suporte', relrowsecurity: true },
       { relname: 'convites', relrowsecurity: true },
       { relname: 'fichas', relrowsecurity: true },
       { relname: 'fichas_privado', relrowsecurity: true },

@@ -1,20 +1,24 @@
-// Sessão do Supabase + perfil do usuário logado (papel e admin).
+// Sessão do Supabase + perfil. No modo suporte do host, `perfil` é o do usuário visto
+// (o banco devolve os dados dele) e `real` é quem está logado de verdade.
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { consumirLinkMagico, supabase } from './supabase.ts'
 
 export type Perfil = { id: string; email: string; papel: 'jogador' | 'mestre'; admin: boolean }
+export type Suporte = { permite_edicao: boolean; inicio: string }
+type Atual = { perfil: Perfil; real: Perfil; suporte: Suporte | null }
 
 export type EstadoSessao =
   | { tipo: 'carregando' }
   | { tipo: 'deslogado'; erroLink: string | null }
-  | { tipo: 'logado'; sessao: Session; perfil: Perfil }
+  | { tipo: 'logado'; sessao: Session; perfil: Perfil; real: Perfil; suporte: Suporte | null; recarregar: () => void }
   | { tipo: 'erro'; mensagem: string }
 
 export function useSessao(): EstadoSessao {
   const [sessao, setSessao] = useState<Session | null | undefined>(undefined)
   const [erroLink, setErroLink] = useState<string | null>(null)
-  const [perfil, setPerfil] = useState<{ de: string; r: Perfil | { erro: string } } | null>(null)
+  const [perfil, setPerfil] = useState<{ de: string; r: Atual | { erro: string } } | null>(null)
+  const [versao, setVersao] = useState(0)
 
   useEffect(() => {
     if (!supabase) return
@@ -38,22 +42,19 @@ export function useSessao(): EstadoSessao {
   useEffect(() => {
     if (!supabase || !id) return
     let ativo = true
-    supabase
-      .from('perfis')
-      .select('id, email, papel, admin')
-      .eq('id', id)
-      .single()
-      .then(({ data, error }) => {
-        if (ativo) setPerfil({ de: id, r: error ? { erro: error.message } : (data as Perfil) })
-      })
+    supabase.rpc('sessao_atual').then(({ data, error }) => {
+      if (!ativo) return
+      if (error || !data?.perfil) setPerfil({ de: id, r: { erro: error?.message ?? 'perfil não encontrado' } })
+      else setPerfil({ de: id, r: data as Atual })
+    })
     return () => {
       ativo = false
     }
-  }, [id])
+  }, [id, versao])
 
   if (sessao === undefined) return { tipo: 'carregando' }
   if (sessao === null) return { tipo: 'deslogado', erroLink }
   if (perfil === null || perfil.de !== id) return { tipo: 'carregando' }
   if ('erro' in perfil.r) return { tipo: 'erro', mensagem: perfil.r.erro }
-  return { tipo: 'logado', sessao, perfil: perfil.r }
+  return { tipo: 'logado', sessao, ...perfil.r, recarregar: () => setVersao((v) => v + 1) }
 }

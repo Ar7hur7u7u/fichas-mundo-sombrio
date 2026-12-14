@@ -10,7 +10,7 @@ type Convite = { email: string; papel: Perfil['papel']; criado_em: string }
  * Tela do host: convites e papéis dos usuários. A RLS garante que só o host lê e altera.
  * admin não é editável aqui (só pelo SQL Editor), e o host não muda o próprio papel.
  */
-export function Usuarios({ eu }: { eu: Perfil }) {
+export function Usuarios({ eu, aoEntrarEmSuporte }: { eu: Perfil; aoEntrarEmSuporte: () => void }) {
   const [perfis, setPerfis] = useState<Perfil[]>([])
   const [convites, setConvites] = useState<Convite[]>([])
   const [novo, setNovo] = useState('')
@@ -42,6 +42,14 @@ export function Usuarios({ eu }: { eu: Perfil }) {
     const { error } = await supabase!.from('perfis').update({ papel }).eq('id', id)
     if (error) setErro(error.message)
     await carregar()
+  }
+
+  // Modo suporte: o banco confere que é o host e registra na auditoria.
+  async function verComo(p: Perfil) {
+    const { error } = await supabase!.rpc('suporte_entrar', { alvo: p.id, permitir_edicao: false })
+    if (error) return setErro(error.message)
+    location.hash = '#/'
+    aoEntrarEmSuporte()
   }
 
   async function convidar(e: FormEvent) {
@@ -76,7 +84,7 @@ export function Usuarios({ eu }: { eu: Perfil }) {
         <p className={s.dica}>"Mestre" vê os segredos de todas as fichas. Host é só você: só muda pelo SQL Editor.</p>
         <table className={s.tabela}>
           <thead>
-            <tr><th>E-mail</th><th>Papel</th></tr>
+            <tr><th>E-mail</th><th>Papel</th><th><span className={s.somenteLeitor}>Suporte</span></th></tr>
           </thead>
           <tbody>
             {perfis.map((p) => (
@@ -97,6 +105,13 @@ export function Usuarios({ eu }: { eu: Perfil }) {
                     <option value="jogador">Jogador</option>
                     <option value="mestre">Mestre</option>
                   </select>
+                </td>
+                <td>
+                  {p.id !== eu.id && (
+                    <button type="button" className={f.botaoSecundario} onClick={() => verComo(p)}>
+                      Ver como
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
