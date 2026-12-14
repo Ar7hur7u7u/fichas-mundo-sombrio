@@ -97,10 +97,16 @@ export const NotaSchema = z
   .strict()
 
 // Registro pós-sessão: { sessao, mudancas: [...] } (skill atualizar-pos-sessao).
-// SUPOSIÇÃO: cada mudança segue a tabela da skill (campo | antes | depois).
+// Cada mudança segue a tabela da skill (campo | antes | depois), com motivo opcional
+// (ex.: "gosma preta, sessão VII"). Confirmado pelo Arthur em 2026-12-14.
 const valorMudanca = z.union([z.string(), z.number(), z.null()])
 export const MudancaSchema = z
-  .object({ campo: z.string().min(1), antes: valorMudanca, depois: valorMudanca })
+  .object({
+    campo: z.string().min(1),
+    antes: valorMudanca,
+    depois: valorMudanca,
+    motivo: z.string().min(1).optional(),
+  })
   .strict()
 
 export const EventoHistoricoSchema = z
@@ -148,6 +154,23 @@ export const FichaSchema = z
     })
   })
 
+// Sobreposição privada: data/privado/<slug>.json, mesmo slug de uma ficha pública,
+// só com blocos extras. Mesclada com a ficha pública no `npm run dev`; ignorada no build.
+// Blocos daqui não podem ser "publico" (se é público, vai na ficha pública).
+const VisibilidadePrivadaSchema = z.enum(['jogador', 'mestre'])
+const soPrivado = { visibilidade: VisibilidadePrivadaSchema }
+
+export const SobreposicaoSchema = z
+  .object({
+    slug: z.string().regex(/^[a-z0-9-]+$/, 'slug em minúsculas, sem espaço'),
+    habilidades: z.array(HabilidadeSchema.and(z.object(soPrivado))).optional(),
+    marcas_e_sequelas: z.array(ItemSchema.extend(soPrivado)).optional(),
+    inventario: z.array(ItemSchema.extend(soPrivado)).optional(),
+    notas: z.array(NotaSchema.extend(soPrivado)).optional(),
+    historico: z.array(EventoHistoricoSchema.extend(soPrivado)).optional(),
+  })
+  .strict()
+
 export type Visibilidade = z.infer<typeof VisibilidadeSchema>
 export type AtributoId = z.infer<typeof AtributoIdSchema>
 export type Recurso = z.infer<typeof RecursoSchema>
@@ -159,3 +182,4 @@ export type Nota = z.infer<typeof NotaSchema>
 export type Mudanca = z.infer<typeof MudancaSchema>
 export type EventoHistorico = z.infer<typeof EventoHistoricoSchema>
 export type Ficha = z.infer<typeof FichaSchema>
+export type Sobreposicao = z.infer<typeof SobreposicaoSchema>

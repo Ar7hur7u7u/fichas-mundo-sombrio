@@ -22,7 +22,7 @@ export function ListaPersonagens() {
               <a className={s.card} href={`#/${r.ficha.slug}`}>
                 <span className={s.cardNome}>
                   {r.ficha.nome}
-                  {r.privada && <span className={s.seloPrivado}> privada</span>}
+                  {r.comPrivado && <span className={s.seloPrivado}> + privado</span>}
                 </span>
                 <span className={s.cardInfo}>
                   {r.ficha.tipo}

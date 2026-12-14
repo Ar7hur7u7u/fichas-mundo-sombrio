@@ -1,15 +1,19 @@
 // Carrega as fichas e valida com o mesmo schema do `npm run validar`.
 //
-// - data/personagens/*.json: públicas, versionadas, entram no build.
-// - data/privado/*.json: conteúdo de mestre, fora do git, carregado SÓ no `npm run dev`.
-//   O plugin `bloquearPrivado` (vite.config.ts) derruba o build se algo dali vazar para o bundle.
+// - data/personagens/*.json: só conteúdo "publico", versionado, entra no build.
+// - data/privado/<slug>.json: sobreposição com blocos "jogador"/"mestre" de uma ficha pública.
+//   Fora do git; carregada e mesclada SÓ no `npm run dev`. O plugin `bloquearPrivado`
+//   (vite.config.ts) derruba o build se algo dali vazar para o bundle.
 import { z } from 'zod'
-import { FichaSchema, type Ficha } from '../../data/schema.ts'
+import { FichaSchema, SobreposicaoSchema, type Ficha, type Sobreposicao } from '../../data/schema.ts'
 import { filtrarFicha, type Leitor } from '../visibilidade.ts'
+import { mesclar } from './sobreposicao.ts'
 
 export type ResultadoFicha =
-  | { ok: true; ficha: Ficha; privada: boolean }
+  | { ok: true; ficha: Ficha; comPrivado: boolean }
   | { ok: false; arquivo: string; erro: string }
+
+const nomeArquivo = (caminho: string) => caminho.split('/').pop() ?? caminho
 
 const publicas = import.meta.glob<unknown>('../../data/personagens/*.json', {
   eager: true,
@@ -18,11 +22,15 @@ const publicas = import.meta.glob<unknown>('../../data/personagens/*.json', {
 
 // Glob preguiçoso (não-eager) dentro de `if (DEV)`: em produção o ramo é removido
 // e os arquivos de data/privado/ nunca viram chunk.
-let privadas: Record<string, unknown> = {}
+const sobreposicoes = new Map<string, Sobreposicao>()
+const errosPrivados: ResultadoFicha[] = []
 if (import.meta.env.DEV) {
   const modulos = import.meta.glob<unknown>('../../data/privado/*.json', { import: 'default' })
-  const entradas = await Promise.all(Object.entries(modulos).map(async ([c, carregar]) => [c, await carregar()]))
-  privadas = Object.fromEntries(entradas)
+  for (const [caminho, carregar] of Object.entries(modulos)) {
+    const r = SobreposicaoSchema.safeParse(await carregar())
+    if (r.success) sobreposicoes.set(r.data.slug, r.data)
+    else errosPrivados.push({ ok: false, arquivo: `privado/${nomeArquivo(caminho)}`, erro: z.prettifyError(r.error) })
+  }
 }
 
 /**
@@ -31,15 +39,14 @@ if (import.meta.env.DEV) {
  */
 export const leitor: Leitor = import.meta.env.DEV ? { papel: 'mestre' } : { papel: 'publico' }
 
-function validar(caminho: string, dados: unknown, privada: boolean): ResultadoFicha {
-  const arquivo = caminho.split('/').pop() ?? caminho
-  const r = FichaSchema.safeParse(dados)
-  return r.success ? { ok: true, ficha: r.data, privada } : { ok: false, arquivo, erro: z.prettifyError(r.error) }
-}
-
 export const resultados: ResultadoFicha[] = [
-  ...Object.entries(publicas).map(([c, d]) => validar(c, d, false)),
-  ...Object.entries(privadas).map(([c, d]) => validar(c, d, true)),
+  ...Object.entries(publicas).map(([caminho, dados]): ResultadoFicha => {
+    const r = FichaSchema.safeParse(dados)
+    if (!r.success) return { ok: false, arquivo: nomeArquivo(caminho), erro: z.prettifyError(r.error) }
+    const extra = sobreposicoes.get(r.data.slug)
+    return { ok: true, ficha: extra ? mesclar(r.data, extra) : r.data, comPrivado: !!extra }
+  }),
+  ...errosPrivados,
 ]
   .flatMap((r): ResultadoFicha[] => {
     if (!r.ok) return [r]

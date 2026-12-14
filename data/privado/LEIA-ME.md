@@ -1,7 +1,21 @@
 # data/privado/
 
-Fichas com conteúdo de **mestre** (segredos de trama). Esta pasta está no `.gitignore`:
-nada aqui vai para o repositório nem para o site publicado. Só aparece no `npm run dev` local.
+Blocos **não públicos** (visibilidade `jogador` ou `mestre`) das fichas. Esta pasta está no
+`.gitignore`: nada aqui vai para o repositório nem para o site publicado. No `npm run dev` local,
+cada arquivo é mesclado com a ficha pública de mesmo slug.
 
-Cada arquivo é uma ficha completa, no mesmo formato de `data/personagens/`, e é validada pelo
-`npm run validar`. O slug não pode repetir o de uma ficha pública.
+Formato: `data/privado/<slug>.json`, com o mesmo slug de `data/personagens/<slug>.json`, contendo
+só os blocos extras (todos opcionais):
+
+```json
+{
+  "slug": "dakota",
+  "habilidades": [ { "nome": "...", "descricao": "...", "visibilidade": "mestre" } ],
+  "marcas_e_sequelas": [],
+  "inventario": [],
+  "notas": [ { "texto": "...", "visibilidade": "jogador" } ],
+  "historico": []
+}
+```
+
+`npm run validar` confere o formato e se a ficha pública com esse slug existe.
