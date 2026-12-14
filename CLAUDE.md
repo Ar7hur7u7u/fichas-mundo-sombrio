@@ -43,7 +43,7 @@ Dono do projeto: Arthur (joga o **Dakota**). Estudante de Engenharia de Software
 ## Lore e canon
 - Fatos da campanha vêm do Arthur. Quando ele corrigir algo, a correção é canônica — atualize o JSON, não discuta.
 - Não misture personagens (ex.: Dália ≠ Voz Misteriosa; Willow ≠ Miriam).
-- Mudanças após sessão: skill `atualizar-pos-sessao`.
+- Mudanças após sessão: skill `atualizar-pos-sessao` (ajuste em lote no Supabase pela mestra/host). Fichas fora do site: skill `nova-ficha` (importação).
 
 ## Design
 - Clima: horror sobrenatural + iconografia sacra (vitrais, latim, ouro envelhecido, preto, vinho). Legível no celular, em ambiente escuro, com uma mão.
@@ -63,5 +63,6 @@ npm run dev       # servidor local
 npm run build
 npm run validar   # valida todas as fichas contra o schema
 npm run checar-emails  # nenhum e-mail real em arquivo versionado
+npm run gerar-importacao -- dakota > supabase/importar.local.sql  # SQL p/ importar ficha JSON no Supabase
 npm test          # testes (vitest)
 ```
