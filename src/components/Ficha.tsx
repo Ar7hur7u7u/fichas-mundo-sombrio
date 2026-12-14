@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { AtributoId, Ficha as TFicha, Item, Limite } from '../../data/schema.ts'
 import { useEstadoSessao } from '../lib/estadoLocal.ts'
 import { Valor } from './Pendente.tsx'
@@ -6,7 +7,8 @@ import s from './Ficha.module.css'
 const ATRIBUTOS: AtributoId[] = ['AGI', 'FOR', 'INT', 'PRE', 'VIG']
 const LIMITE: Record<Exclude<Limite, 'livre'>, string> = { sessao: 'por sessão', batalha: 'por batalha', cena: 'por cena' }
 
-export function Ficha({ ficha }: { ficha: TFicha }) {
+/** `acoes` e `rodape`: extras do modo online (editar, arquivar, histórico). */
+export function Ficha({ ficha, acoes, rodape }: { ficha: TFicha; acoes?: ReactNode; rodape?: ReactNode }) {
   const { estado, atualizar, resetar } = useEstadoSessao(ficha.slug)
 
   const gastar = (nome: string, max: number, delta: number) =>
@@ -30,6 +32,7 @@ export function Ficha({ ficha }: { ficha: TFicha }) {
           <div><dt>Classe</dt><dd><Valor valor={ficha.classe.valor} /></dd></div>
           <div><dt>NEX</dt><dd><Valor valor={ficha.nex.valor === null ? null : `${ficha.nex.valor}%`} /></dd></div>
         </dl>
+        {acoes}
       </header>
 
       <section className={s.secao}>
@@ -131,6 +134,7 @@ export function Ficha({ ficha }: { ficha: TFicha }) {
           ))}
         </section>
       )}
+      {rodape}
     </main>
   )
 }

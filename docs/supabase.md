@@ -15,7 +15,7 @@ as migrações concedem cada permissão explicitamente. Não ligue o acesso auto
 
 ## 2. Migrações
 No *SQL Editor*, rode **em ordem** cada arquivo de `supabase/migrations/` que ainda não rodou
-(`0001_...`, `0002_...`). Cada um roda uma vez só.
+(`0001_...`, `0002_...`, `0003_...`). Cada um roda uma vez só.
 
 ## 3. Convites (seed local, fora do git)
 O repositório é público: **nenhum e-mail real** vai para arquivo versionado (o CI barra).
@@ -61,12 +61,18 @@ update public.perfis set admin = true where email = 'SEU-EMAIL';
 O banco aceita **um só** host (índice `um_so_host`). O site não dá nem tira admin, e o host não
 muda o próprio papel. Trocar de host: tire o admin de um e dê ao outro, pelo SQL Editor.
 
-## Quem pode o quê (garantido pelo banco, testado em `supabase/rls.test.ts`)
+## Quem pode o quê (garantido pelo banco, testado em `supabase/*.test.ts`)
 | | Parte pública | Bloco "jogador" | Bloco "mestre" | Usuários e convites |
 |---|---|---|---|---|
-| Jogador | lê todas; edita a sua | só da própria ficha | não | só o próprio perfil |
-| Mestre | lê e edita todas | todas | todas | só o próprio perfil |
+| Jogador | lê as visíveis; cria e edita a sua | só da própria ficha | não lê nem grava | só o próprio perfil |
+| Mestre | lê e edita todas; cria NPC; oculta/revela | todas | todas | só o próprio perfil |
 | Host | como jogador | como jogador | não | vê; muda o papel dos outros |
+
+- Uma ficha de PJ ativa por jogador. Ficha não se apaga: arquiva (e pode reativar).
+- NPC oculto: só a mestra vê até revelar.
+- Toda alteração vira linha em `historico_fichas` (campo, antes, depois, quem, quando), por trigger.
+  Ninguém altera nem apaga o histórico, nem pelo SQL Editor. Cada linha tem o nível do bloco que mudou:
+  o jogador não vê o histórico dos blocos "mestre".
 
 ## Plano grátis
 Projeto sem uso por 7 dias é pausado; reative em um clique no painel.

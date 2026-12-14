@@ -78,3 +78,16 @@ export function juntar(publico: unknown, privados: { dados: unknown }[]): Ficha 
     return mesclar(f, extra)
   }, ficha)
 }
+
+/** Inverso de montarFicha: preenche o formulário a partir de uma ficha existente. */
+export function fichaParaEntrada(f: Ficha): EntradaFicha {
+  const t = (v: string | number | null) => (v === null ? '' : String(v))
+  return {
+    nome: f.nome,
+    jogador: f.jogador ?? '',
+    classe: t(f.classe.valor),
+    nex: t(f.nex.valor),
+    atributos: Object.fromEntries(ATRIBUTOS.map((a) => [a, t(f.atributos[a].valor)])) as Record<AtributoId, string>,
+    recursos: f.recursos.map((r) => ({ nome: r.nome, max: t(r.max) })),
+  }
+}

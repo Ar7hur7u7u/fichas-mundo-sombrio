@@ -31,7 +31,7 @@ async function como<T = Record<string, unknown>>(id: string | 'auth', sql: strin
   }
 }
 
-const ficha = (slug: string) => JSON.stringify({ slug, nome: slug, visibilidade: 'publico', habilidades: [] })
+const ficha = (slug: string) => JSON.stringify({ slug, nome: slug, tipo: 'PJ', visibilidade: 'publico', habilidades: [] })
 
 beforeEach(async () => {
   db = new PGlite()
@@ -130,7 +130,8 @@ describe('fichas e visibilidade', () => {
   it('outro jogador não edita nem apaga ficha alheia', async () => {
     await criarFichaDoOutro()
     await como(ARTHUR, `update public.fichas set dados = $1 where slug = 'fulano'`, [ficha('fulano').replace('"nome":"fulano"', '"nome":"hackeado"')])
-    await como(ARTHUR, `delete from public.fichas where slug = 'fulano'`)
+    // Ficha não se apaga (0003): arquiva. Delete é negado para todos.
+    await expect(como(ARTHUR, `delete from public.fichas where slug = 'fulano'`)).rejects.toThrow(/permission denied/)
     const [f] = await como<{ nome: string }>(OUTRO, `select dados->>'nome' nome from public.fichas`)
     expect(f.nome).toBe('fulano')
   })
@@ -142,7 +143,7 @@ describe('fichas e visibilidade', () => {
   })
 
   it('a parte pública recusa bloco não público', async () => {
-    const vazando = JSON.stringify({ slug: 'y', notas: [{ texto: 'x', visibilidade: 'mestre' }] })
+    const vazando = JSON.stringify({ slug: 'y', tipo: 'PJ', notas: [{ texto: 'x', visibilidade: 'mestre' }] })
     await expect(como(OUTRO, `insert into public.fichas (slug, dados) values ('y', $1)`, [vazando])).rejects.toThrow(/dados_so_publico/)
   })
 
@@ -247,6 +248,7 @@ describe('permissões explícitas (sem acesso automático da API)', () => {
       { relname: 'convites', relrowsecurity: true },
       { relname: 'fichas', relrowsecurity: true },
       { relname: 'fichas_privado', relrowsecurity: true },
+      { relname: 'historico_fichas', relrowsecurity: true },
       { relname: 'perfis', relrowsecurity: true },
     ])
   })

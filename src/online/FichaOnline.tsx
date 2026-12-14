@@ -1,36 +1,37 @@
-import { useEffect, useState } from 'react'
-import type { Ficha as TFicha } from '../../data/schema.ts'
+import { useCallback, useEffect, useState } from 'react'
 import { Ficha } from '../components/Ficha.tsx'
+import f from '../components/Ficha.module.css'
 import { filtrarFicha, type Leitor } from '../visibilidade.ts'
-import { juntar } from './montarFicha.ts'
+import { carregarFicha, carregarHistorico, type FichaCarregada, type LinhaHistorico } from './dados.ts'
+import s from './Online.module.css'
 import { supabase } from './supabase.ts'
 import type { Perfil } from './useSessao.ts'
 
-/** Carrega a ficha do banco. A RLS já só devolve o que o usuário pode ver; o filtro é segunda camada. */
+const QUEM: Record<string, string> = { dono: 'dono', mestre: 'mestra', host: 'host', sql: 'SQL Editor', outro: 'outro' }
+
+/** Ficha do banco + ações (editar, arquivar, ocultar) + histórico de alterações. */
 export function FichaOnline({ slug, perfil }: { slug: string; perfil: Perfil }) {
-  const [estado, setEstado] = useState<TFicha | { erro: string } | null>(null)
+  const [estado, setEstado] = useState<{ c: FichaCarregada; h: LinhaHistorico[] } | { erro: string } | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+
+  const carregar = useCallback(async () => {
+    try {
+      const c = await carregarFicha(slug)
+      setEstado({ c, h: await carregarHistorico(c.id) })
+    } catch (x) {
+      setEstado({ erro: (x as Error).message })
+    }
+  }, [slug])
 
   useEffect(() => {
     let ativo = true
-    ;(async () => {
-      const { data, error } = await supabase!.from('fichas').select('id, dono, dados').eq('slug', slug).maybeSingle()
-      if (!ativo) return
-      if (error || !data) return setEstado({ erro: error?.message ?? `Personagem "${slug}" não encontrado.` })
-      const priv = await supabase!.from('fichas_privado').select('dados').eq('ficha_id', data.id)
-      if (!ativo) return
-      if (priv.error) return setEstado({ erro: priv.error.message })
-      try {
-        const leitor: Leitor =
-          perfil.papel === 'mestre' ? { papel: 'mestre' } : data.dono === perfil.id ? { papel: 'jogador', slug } : { papel: 'publico' }
-        setEstado(filtrarFicha(juntar(data.dados, priv.data), leitor) ?? { erro: 'Ficha oculta.' })
-      } catch (x) {
-        setEstado({ erro: `Ficha em formato inválido: ${(x as Error).message}` })
-      }
-    })()
+    void Promise.resolve().then(() => {
+      if (ativo) void carregar()
+    })
     return () => {
       ativo = false
     }
-  }, [slug, perfil])
+  }, [carregar])
 
   if (estado === null) return <main style={{ padding: '1.5rem' }}>Carregando…</main>
   if ('erro' in estado)
@@ -40,5 +41,63 @@ export function FichaOnline({ slug, perfil }: { slug: string; perfil: Perfil }) 
         <a href="#/">← Personagens</a>
       </main>
     )
-  return <Ficha key={estado.slug} ficha={estado} />
+
+  const { c, h } = estado
+  const mestre = perfil.papel === 'mestre'
+  const dono = c.dono === perfil.id
+  const leitor: Leitor = mestre ? { papel: 'mestre' } : dono ? { papel: 'jogador', slug } : { papel: 'publico' }
+  const ficha = filtrarFicha(c.ficha, leitor)
+  if (!ficha) return <main style={{ padding: '1.5rem' }}>Ficha oculta.</main>
+
+  async function mudar(campos: { arquivada?: boolean; oculta?: boolean }, pergunta: string) {
+    if (!confirm(pergunta)) return
+    const { error } = await supabase!.from('fichas').update(campos).eq('id', c.id)
+    setAviso(error ? (error.message.includes('um_pj_ativo') ? 'Já existe outra ficha ativa deste jogador.' : error.message) : null)
+    await carregar()
+  }
+
+  const acoes = (dono || mestre) && (
+    <div className={s.barra}>
+      {c.arquivada && <span className={s.selo}>arquivada</span>}
+      {c.oculta && <span className={s.selo}>oculta dos jogadores</span>}
+      <a className={s.botaoLink} href={`#/${slug}/editar`}>Editar</a>
+      <button
+        type="button"
+        className={f.botaoSecundario}
+        onClick={() => mudar({ arquivada: !c.arquivada }, c.arquivada ? 'Reativar esta ficha?' : 'Arquivar esta ficha? Ela sai da lista, mas nada é apagado.')}
+      >
+        {c.arquivada ? 'Reativar' : 'Arquivar'}
+      </button>
+      {mestre && (
+        <button type="button" className={f.botaoSecundario} onClick={() => mudar({ oculta: !c.oculta }, c.oculta ? 'Revelar esta ficha aos jogadores?' : 'Ocultar esta ficha dos jogadores?')}>
+          {c.oculta ? 'Revelar aos jogadores' : 'Ocultar dos jogadores'}
+        </button>
+      )}
+      {aviso && <p className={s.aviso} role="alert">{aviso}</p>}
+    </div>
+  )
+
+  const rodape = h.length > 0 && (
+    <section className={f.secao}>
+      <h2>Histórico de alterações</h2>
+      <ul className={s.historico}>
+        {h.map((l) => (
+          <li key={l.id}>
+            {new Date(l.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · {QUEM[l.autor_papel] ?? l.autor_papel}
+            {l.visibilidade === 'mestre' && ' · só mestra'}
+            <br />
+            <code>{l.campo}</code>: {resumo(l.antes)} → {resumo(l.depois)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+
+  return <Ficha key={ficha.slug} ficha={ficha} acoes={acoes} rodape={rodape} />
+}
+
+function resumo(v: unknown): string {
+  if (v === null || v === undefined) return '—'
+  const t = typeof v === 'string' ? v : JSON.stringify(v)
+  return t.length > 80 ? `${t.slice(0, 77)}…` : t
 }
