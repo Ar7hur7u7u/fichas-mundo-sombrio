@@ -40,14 +40,21 @@ duas etapas na conta).
 - **Site URL:** `https://ar7hur7u7u.github.io/fichas-mundo-sombrio/`
 - **Redirect URLs:** `https://ar7hur7u7u.github.io/fichas-mundo-sombrio/**` e `http://localhost:5173/**`
 
-*Authentication > Emails > Templates*: nos modelos **Magic Link** e **Confirm signup** (o primeiro
-login de um convidado usa este), o link precisa ser:
-```html
-<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Entrar no Mundo Sombrio</a>
-```
-Por quê: o site roteia por `#/...`, e o link padrão devolve a sessão no `#`. Com `token_hash` o site
-troca o token pela sessão (`src/online/supabase.ts`) e o link funciona mesmo aberto noutro navegador
-(app de e-mail do celular). O link vale uma vez só.
+Sem essas URLs salvas, o link do e-mail leva para `localhost:3000` (padrão do Supabase).
+
+O site aceita **os dois formatos** de link mágico:
+- **Padrão do Supabase** (`#access_token=...`): funciona sem mexer em nada. O cliente do Supabase lê o
+  `#`, o site ignora esse `#` como rota e limpa o endereço. A sessão vem inteira no link, então
+  quem tiver o link entra: não encaminhe o e-mail nem cole o endereço em lugar nenhum.
+- **Com `token_hash`** (recomendado depois do SMTP próprio): o Supabase **só deixa editar os
+  templates com SMTP próprio configurado**. Aí, em *Authentication > Emails > Templates*, nos modelos
+  **Magic Link** e **Confirm signup** (o primeiro login de um convidado usa este):
+  ```html
+  <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Entrar no Mundo Sombrio</a>
+  ```
+  O site troca o token pela sessão (`src/online/supabase.ts`); o token não fica no `#` nem no histórico.
+
+Os dois valem uma vez só. Sem SMTP próprio, o Supabase manda no máximo 2 e-mails por hora.
 
 ## 7. Ligar o site
 - Local: `.env.local` (fora do git) com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
