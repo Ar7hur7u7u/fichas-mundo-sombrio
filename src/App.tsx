@@ -2,8 +2,16 @@ import { Ficha } from './components/Ficha.tsx'
 import { ListaPersonagens } from './components/ListaPersonagens.tsx'
 import { fichas } from './lib/fichas.ts'
 import { useRota } from './lib/rota.ts'
+import { AppOnline } from './online/AppOnline.tsx'
+import { supabase } from './online/supabase.ts'
 
 export default function App() {
+  // Com Supabase configurado (.env.local), o site é o modo online com login.
+  return supabase ? <AppOnline /> : <AppEstatico />
+}
+
+/** Modo da fase 1: fichas JSON do repositório, sem login. */
+function AppEstatico() {
   const rota = useRota()
   if (!rota) return <ListaPersonagens />
 

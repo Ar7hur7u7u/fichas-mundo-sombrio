@@ -1,0 +1,126 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import f from '../components/Ficha.module.css'
+import s from './Online.module.css'
+import { supabase } from './supabase.ts'
+import type { Perfil } from './useSessao.ts'
+
+type Convite = { email: string; criado_em: string }
+
+/** Tela do admin: convites e papéis dos usuários. A RLS garante que só o admin lê e altera. */
+export function Usuarios({ eu }: { eu: Perfil }) {
+  const [perfis, setPerfis] = useState<Perfil[]>([])
+  const [convites, setConvites] = useState<Convite[]>([])
+  const [novo, setNovo] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+
+  const carregar = useCallback(async () => {
+    const [p, c] = await Promise.all([
+      supabase!.from('perfis').select('id, email, papel, admin').order('email'),
+      supabase!.from('convites').select('email, criado_em').order('email'),
+    ])
+    setErro(p.error?.message ?? c.error?.message ?? null)
+    setPerfis((p.data as Perfil[]) ?? [])
+    setConvites((c.data as Convite[]) ?? [])
+  }, [])
+
+  useEffect(() => {
+    // Busca inicial no banco (sistema externo); o setState acontece depois do await.
+    let ativo = true
+    void Promise.resolve().then(() => {
+      if (ativo) void carregar()
+    })
+    return () => {
+      ativo = false
+    }
+  }, [carregar])
+
+  async function alterar(id: string, mudanca: Partial<Pick<Perfil, 'papel' | 'admin'>>) {
+    const { error } = await supabase!.from('perfis').update(mudanca).eq('id', id)
+    if (error) setErro(error.message)
+    await carregar()
+  }
+
+  async function convidar(e: FormEvent) {
+    e.preventDefault()
+    const { error } = await supabase!.from('convites').insert({ email: novo.trim().toLowerCase() })
+    if (error) setErro(error.code === '23505' ? 'Esse e-mail já está convidado.' : error.message)
+    else setNovo('')
+    await carregar()
+  }
+
+  async function desconvidar(email: string) {
+    const { error } = await supabase!.from('convites').delete().eq('email', email)
+    if (error) setErro(error.message)
+    await carregar()
+  }
+
+  if (!eu.admin) return <main className={f.pagina}><p>Só o admin acessa esta página.</p></main>
+
+  const cadastrados = new Set(perfis.map((p) => p.email))
+
+  return (
+    <main className={f.pagina}>
+      <a className={f.voltar} href="#/">← Personagens</a>
+      <header className={f.topo}>
+        <p className={f.sobretitulo}>Admin</p>
+        <h1 className={f.titulo}>Usuários</h1>
+      </header>
+      {erro && <p className={s.aviso} role="alert">{erro}</p>}
+
+      <section className={f.secao}>
+        <h2>Cadastrados</h2>
+        <p className={s.dica}>"Mestre" vê os segredos de todas as fichas. "Admin" só gerencia usuários e convites.</p>
+        <table className={s.tabela}>
+          <thead>
+            <tr><th>E-mail</th><th>Papel</th><th>Admin</th></tr>
+          </thead>
+          <tbody>
+            {perfis.map((p) => (
+              <tr key={p.id}>
+                <td>{p.email}{p.id === eu.id && ' (você)'}</td>
+                <td>
+                  <select aria-label={`Papel de ${p.email}`} value={p.papel} onChange={(e) => alterar(p.id, { papel: e.target.value as Perfil['papel'] })}>
+                    <option value="jogador">Jogador</option>
+                    <option value="mestre">Mestre</option>
+                  </select>
+                </td>
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={`${p.email} é admin`}
+                    checked={p.admin}
+                    disabled={p.id === eu.id}
+                    onChange={(e) => alterar(p.id, { admin: e.target.checked })}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className={f.secao}>
+        <h2>Convites</h2>
+        <p className={s.dica}>Só e-mails desta lista conseguem entrar. Depois de convidar, mande o link do site para a pessoa.</p>
+        <form className={s.linha} onSubmit={convidar} style={{ marginTop: '0.75rem' }}>
+          <label className={s.campo}>
+            <span>E-mail</span>
+            <input type="email" required value={novo} onChange={(e) => setNovo(e.target.value)} />
+          </label>
+          <button className={s.botao}>Convidar</button>
+        </form>
+        <ul className={f.lista} style={{ marginTop: '0.75rem' }}>
+          {convites.map((c) => (
+            <li key={c.email} className={f.linhaRecurso}>
+              <span>
+                {c.email}
+                {cadastrados.has(c.email) ? <span className={s.selo}>entrou</span> : <span className={s.selo}>aguardando</span>}
+              </span>
+              <button type="button" className={f.botaoSecundario} onClick={() => desconvidar(c.email)}>Remover</button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </main>
+  )
+}

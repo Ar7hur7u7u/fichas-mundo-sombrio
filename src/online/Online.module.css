@@ -1,0 +1,41 @@
+.form { display: grid; gap: 1rem; margin-top: 1rem; }
+.campo { display: grid; gap: 0.35rem; }
+.campo span { font-size: 0.85rem; color: var(--texto-suave); }
+.campo input, .campo select {
+  min-height: 44px; padding: 0.5rem 0.75rem; font: inherit; color: var(--texto);
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: 0.5rem;
+}
+.dica { margin: 0; font-size: 0.85rem; color: var(--texto-suave); }
+.grade5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.375rem; }
+.grade5 input { text-align: center; padding: 0.5rem 0.25rem; }
+.linha { display: flex; gap: 0.5rem; align-items: end; }
+.linha > :first-child { flex: 1; }
+.linha .campo:nth-child(2) { width: 6.5rem; }
+
+.botao {
+  min-height: 44px; padding: 0 1.25rem; border-radius: 0.5rem; cursor: pointer;
+  border: 1px solid var(--vinho-claro); background: var(--vinho); color: var(--texto);
+}
+.botao:disabled { opacity: 0.5; cursor: wait; }
+.botaoLink {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem;
+  border: 1px solid var(--borda); border-radius: 0.5rem; text-decoration: none; color: var(--texto);
+}
+
+.barra { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
+.quem { margin-right: auto; font-size: 0.85rem; color: var(--texto-suave); }
+.selo {
+  display: inline-block; margin-left: 0.4rem; padding: 0 0.4rem; font-size: 0.7rem;
+  border: 1px solid var(--ouro); border-radius: 0.25rem; color: var(--ouro);
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+
+.aviso { padding: 0.75rem; border: 1px solid var(--vinho-claro); border-radius: 0.5rem; white-space: pre-wrap; }
+.ok { padding: 0.75rem; border: 1px dashed var(--ouro); border-radius: 0.5rem; }
+
+.tabela { width: 100%; border-collapse: collapse; }
+.tabela th, .tabela td { padding: 0.5rem 0.25rem; text-align: left; border-bottom: 1px solid var(--borda); vertical-align: middle; }
+.tabela th { font-size: 0.75rem; color: var(--texto-suave); text-transform: uppercase; letter-spacing: 0.08em; }
+.tabela td { word-break: break-word; }
+.tabela select { min-height: 44px; font: inherit; color: var(--texto); background: var(--superficie); border: 1px solid var(--borda); border-radius: 0.5rem; }
+.tabela input[type='checkbox'] { width: 24px; height: 24px; }
