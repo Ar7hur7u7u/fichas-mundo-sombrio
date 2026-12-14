@@ -7,7 +7,9 @@ describe('checar-emails', () => {
   })
 
   it('acusa e-mail real', () => {
-    expect(emailsProibidos("insert into convites values ('fulana@gmail.com')")).toEqual(['fulana@gmail.com'])
+    // Montado em partes para este próprio arquivo não ter um e-mail real versionado.
+    const real = ['fulana', 'gmail.com'].join('@')
+    expect(emailsProibidos(`insert into convites values ('${real}')`)).toEqual([real])
   })
 
   it('não confunde pacote npm com e-mail', () => {
