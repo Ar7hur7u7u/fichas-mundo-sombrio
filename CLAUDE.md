@@ -24,6 +24,7 @@ Dono do projeto: Arthur (joga o **Dakota**). Estudante de Engenharia de Software
 ## Modelo de dados
 - Schema em `data/schema.ts`, escrito em **zod** (tipos TypeScript derivados dele com `z.infer`) — toda ficha JSON precisa validar contra ele. `npm run validar` (`scripts/validar.ts`, roda direto no Node 22.18+) falha se alguma ficha for inválida. O site usa o mesmo schema ao carregar as fichas.
 - Exemplo canônico: `data/personagens/dakota.json`.
+- Conteúdo `mestre` fica em `data/privado/` (fora do git e do build, só aparece no `npm run dev`). O filtro de visibilidade fica só em `src/visibilidade.ts`.
 - Campo `visibilidade` em cada bloco: `"publico"` (todos veem), `"jogador"` (só o dono da ficha) ou `"mestre"` (só a Marta). Ver skill `guardiao-de-spoiler`.
 - Valores desconhecidos ficam `null` com `"pendente": true` — **nunca invente número, habilidade ou fato de lore** para preencher lacuna.
 
@@ -57,4 +58,5 @@ npm install
 npm run dev       # servidor local
 npm run build
 npm run validar   # valida todas as fichas contra o schema
+npm test          # testes (vitest)
 ```

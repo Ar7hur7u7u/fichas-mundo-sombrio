@@ -59,8 +59,8 @@ export const PericiaSchema = z
   })
   .strict()
 
-// Limite de uso. Só os valores vistos nas fichas até agora; acrescente quando aparecer outro.
-export const LimiteSchema = z.enum(['sessao', 'batalha'])
+// Limite de uso (lista da skill nova-ficha). "livre" = sem limite, não leva "usos".
+export const LimiteSchema = z.enum(['sessao', 'batalha', 'cena', 'livre'])
 
 export const HabilidadeSchema = z
   .object({
@@ -74,8 +74,8 @@ export const HabilidadeSchema = z
     visibilidade: VisibilidadeSchema,
   })
   .strict()
-  .refine((h) => (h.limite === undefined) === (h.usos === undefined), {
-    message: '"limite" e "usos" andam juntos (os dois ou nenhum)',
+  .refine((h) => (h.limite === undefined || h.limite === 'livre') === (h.usos === undefined), {
+    message: '"usos" é obrigatório com limite sessao/batalha/cena e proibido sem limite ou com "livre"',
   })
 
 // Bloco genérico com nome + descrição: marcas/sequelas, itens de inventário.
@@ -87,18 +87,26 @@ export const ItemSchema = z
   })
   .strict()
 
-// SUPOSIÇÃO: formato de nota e de histórico ainda não aparece em nenhuma ficha.
+// Teoria de jogador só entra em notas, marcada com "teoria": true (skill atualizar-pos-sessao).
 export const NotaSchema = z
   .object({
     texto: z.string().min(1),
+    teoria: z.boolean().optional(),
     visibilidade: VisibilidadeSchema,
   })
   .strict()
 
+// Registro pós-sessão: { sessao, mudancas: [...] } (skill atualizar-pos-sessao).
+// SUPOSIÇÃO: cada mudança segue a tabela da skill (campo | antes | depois).
+const valorMudanca = z.union([z.string(), z.number(), z.null()])
+export const MudancaSchema = z
+  .object({ campo: z.string().min(1), antes: valorMudanca, depois: valorMudanca })
+  .strict()
+
 export const EventoHistoricoSchema = z
   .object({
-    sessao: z.string().optional(),
-    texto: z.string().min(1),
+    sessao: z.string().min(1),
+    mudancas: z.array(MudancaSchema).min(1),
     visibilidade: VisibilidadeSchema,
   })
   .strict()
@@ -148,5 +156,6 @@ export type Limite = z.infer<typeof LimiteSchema>
 export type Habilidade = z.infer<typeof HabilidadeSchema>
 export type Item = z.infer<typeof ItemSchema>
 export type Nota = z.infer<typeof NotaSchema>
+export type Mudanca = z.infer<typeof MudancaSchema>
 export type EventoHistorico = z.infer<typeof EventoHistoricoSchema>
 export type Ficha = z.infer<typeof FichaSchema>

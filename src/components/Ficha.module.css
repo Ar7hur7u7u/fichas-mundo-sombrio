@@ -81,3 +81,9 @@
 
 .erro { padding: 1rem; border: 1px solid var(--vinho-claro); border-radius: 0.5rem; }
 .erro pre { white-space: pre-wrap; font-size: 0.8rem; }
+
+.avisoLocal {
+  margin: 0.5rem 0 0; padding: 0.5rem 0.75rem; font-size: 0.85rem;
+  border: 1px dashed var(--ouro); border-radius: 0.5rem; color: var(--texto-suave);
+}
+.seloPrivado { font-family: system-ui, sans-serif; font-size: 0.75rem; color: var(--ouro); text-transform: uppercase; letter-spacing: 0.08em; }

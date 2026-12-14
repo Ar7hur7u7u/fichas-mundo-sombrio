@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Conteúdo de mestre: nunca vai para o git nem para o build (skill guardiao-de-spoiler)
+data/privado/*
+!data/privado/LEIA-ME.md

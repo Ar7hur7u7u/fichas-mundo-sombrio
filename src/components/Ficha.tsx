@@ -4,7 +4,7 @@ import { Valor } from './Pendente.tsx'
 import s from './Ficha.module.css'
 
 const ATRIBUTOS: AtributoId[] = ['AGI', 'FOR', 'INT', 'PRE', 'VIG']
-const LIMITE: Record<Limite, string> = { sessao: 'por sessão', batalha: 'por batalha' }
+const LIMITE: Record<Exclude<Limite, 'livre'>, string> = { sessao: 'por sessão', batalha: 'por batalha', cena: 'por cena' }
 
 export function Ficha({ ficha }: { ficha: TFicha }) {
   const { estado, atualizar, resetar } = useEstadoSessao(ficha.slug)
@@ -92,7 +92,8 @@ export function Ficha({ ficha }: { ficha: TFicha }) {
                     {h.alcance && `Alcance: ${h.alcance}`}
                   </p>
                 )}
-                {h.limite && h.usos && (
+                {h.limite === 'livre' && <p className={s.meta}>Uso livre</p>}
+                {h.limite && h.limite !== 'livre' && h.usos && (
                   <div className={s.usos}>
                     <span>
                       {h.usos - gastos}/{h.usos} {LIMITE[h.limite]}
@@ -122,7 +123,12 @@ export function Ficha({ ficha }: { ficha: TFicha }) {
       {ficha.notas.length > 0 && (
         <section className={s.secao}>
           <h2>Anotações</h2>
-          {ficha.notas.map((n, i) => <p key={i}>{n.texto}</p>)}
+          {ficha.notas.map((n, i) => (
+            <p key={i}>
+              {n.teoria && <strong>Teoria: </strong>}
+              {n.texto}
+            </p>
+          ))}
         </section>
       )}
     </main>
