@@ -122,9 +122,20 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- permissões
-revoke all on function public.barrar_nao_convidado(jsonb) from public, anon, authenticated;
+-- O projeto do Arthur tem o acesso automático da API a objetos novos DESLIGADO e o RLS
+-- automático LIGADO. Por isso tudo aqui é explícito: primeiro tira qualquer permissão
+-- padrão, depois concede só o que o site usa. anon (deslogado) não recebe nada.
+grant usage on schema public to authenticated, supabase_auth_admin;
+grant usage on type public.papel to authenticated;
+
+revoke all on function public.eh_admin(), public.eh_mestre(), public.eh_dono(uuid),
+  public.criar_perfil(), public.proteger_admin(), public.tocar_atualizado_em(),
+  public.barrar_nao_convidado(jsonb)
+  from public, anon, authenticated;
+-- Usadas dentro das políticas RLS, que rodam com o papel do usuário logado.
+grant execute on function public.eh_admin(), public.eh_mestre(), public.eh_dono(uuid) to authenticated;
+-- Gancho de cadastro: só o serviço de autenticação chama.
 grant execute on function public.barrar_nao_convidado(jsonb) to supabase_auth_admin;
-revoke all on function public.criar_perfil() from public, anon, authenticated;
 
 revoke all on public.perfis, public.convites, public.fichas, public.fichas_privado from anon, authenticated;
 grant select on public.perfis to authenticated;

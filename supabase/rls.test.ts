@@ -11,6 +11,7 @@ const MIGRACAO = ler('./migrations/0001_fichas_online.sql')
 const ARTHUR = '00000000-0000-0000-0000-00000000000a'
 const MARTA = '00000000-0000-0000-0000-00000000000b'
 const OUTRO = '00000000-0000-0000-0000-00000000000c'
+const BIA = '00000000-0000-0000-0000-00000000000d'
 
 let db: PGlite
 
@@ -34,7 +35,7 @@ beforeEach(async () => {
   await db.exec(MIGRACAO)
   // Usuários criados pelo Supabase (o gatilho cria os perfis); Arthur é admin, Marta é mestra.
   await db.exec(`
-    insert into auth.users values ('${ARTHUR}', 'Arthur@exemplo.com'), ('${MARTA}', 'marta@exemplo.com'), ('${OUTRO}', 'outro@exemplo.com');
+    insert into auth.users values ('${ARTHUR}', 'Arthur@exemplo.com'), ('${MARTA}', 'marta@exemplo.com'), ('${OUTRO}', 'outro@exemplo.com'), ('${BIA}', 'bia@exemplo.com');
     update public.perfis set admin = true where id = '${ARTHUR}';
     update public.perfis set papel = 'mestre' where id = '${MARTA}';
   `)
@@ -64,7 +65,7 @@ describe('perfis e convites', () => {
 
   it('jogador só vê o próprio perfil; admin vê todos', async () => {
     expect(await como(OUTRO, 'select id from public.perfis')).toHaveLength(1)
-    expect(await como(ARTHUR, 'select id from public.perfis')).toHaveLength(3)
+    expect(await como(ARTHUR, 'select id from public.perfis')).toHaveLength(4)
   })
 
   it('só o admin muda papel', async () => {
@@ -152,5 +153,96 @@ describe('fichas e visibilidade', () => {
     await db.exec('set role anon')
     await expect(db.query('select * from public.fichas')).rejects.toThrow()
     await db.exec('reset role')
+  })
+})
+
+// Pedido do Arthur (2026-12-14), antes de ligar o login: provar que um jogador não lê
+// blocos "mestre" nem os blocos "jogador" do personagem de outro jogador.
+describe('jogador não lê segredo alheio', () => {
+  /** Cria a ficha de `dono` com um bloco "jogador" (do dono) e um "mestre" (da Marta). */
+  async function fichaCompleta(dono: string, slug: string) {
+    const [{ id }] = await como<{ id: string }>(dono, `insert into public.fichas (slug, dados) values ($1, $2) returning id`, [slug, ficha(slug)])
+    await como(dono, `insert into public.fichas_privado (ficha_id, visibilidade, dados) values ($1, 'jogador', $2)`, [
+      id,
+      JSON.stringify({ notas: [{ texto: `segredo de jogador de ${slug}`, visibilidade: 'jogador' }] }),
+    ])
+    await como(MARTA, `insert into public.fichas_privado (ficha_id, visibilidade, dados) values ($1, 'mestre', $2)`, [
+      id,
+      JSON.stringify({ notas: [{ texto: `segredo de mestre de ${slug}`, visibilidade: 'mestre' }] }),
+    ])
+    return id
+  }
+
+  /** Todos os textos privados que `leitor` consegue ler, de qualquer ficha. */
+  const segredosVistos = async (leitor: string) =>
+    (await como<{ t: string }>(leitor, `select n->>'texto' t from public.fichas_privado, jsonb_array_elements(dados->'notas') n order by 1`)).map((r) => r.t)
+
+  beforeEach(async () => {
+    await fichaCompleta(OUTRO, 'personagem-do-outro')
+    await fichaCompleta(BIA, 'personagem-da-bia')
+  })
+
+  it('jogador lê só o bloco "jogador" da própria ficha', async () => {
+    expect(await segredosVistos(BIA)).toEqual(['segredo de jogador de personagem-da-bia'])
+    expect(await segredosVistos(OUTRO)).toEqual(['segredo de jogador de personagem-do-outro'])
+  })
+
+  it('jogador não lê nenhum bloco "mestre", nem o da própria ficha', async () => {
+    const vistos = await segredosVistos(BIA)
+    expect(vistos.some((t) => t.startsWith('segredo de mestre'))).toBe(false)
+    expect(await como(BIA, `select 1 from public.fichas_privado where visibilidade = 'mestre'`)).toEqual([])
+  })
+
+  it('jogador não lê o bloco "jogador" de outro personagem, nem filtrando pelo id', async () => {
+    const [{ id }] = await como<{ id: string }>(BIA, `select id from public.fichas where slug = 'personagem-do-outro'`)
+    expect(await como(BIA, `select * from public.fichas_privado where ficha_id = $1`, [id])).toEqual([])
+  })
+
+  it('jogador não altera nem apaga bloco privado de outro personagem', async () => {
+    const [{ id }] = await como<{ id: string }>(BIA, `select id from public.fichas where slug = 'personagem-do-outro'`)
+    await como(BIA, `update public.fichas_privado set dados = '{}' where ficha_id = $1`, [id])
+    await como(BIA, `delete from public.fichas_privado where ficha_id = $1`, [id])
+    await expect(
+      como(BIA, `insert into public.fichas_privado (ficha_id, visibilidade, dados) values ($1, 'jogador', '{}')`, [id]),
+    ).rejects.toThrow()
+    expect(await segredosVistos(MARTA)).toHaveLength(4)
+  })
+
+  it('a mestra lê todos os blocos privados', async () => {
+    expect(await segredosVistos(MARTA)).toEqual([
+      'segredo de jogador de personagem-da-bia',
+      'segredo de jogador de personagem-do-outro',
+      'segredo de mestre de personagem-da-bia',
+      'segredo de mestre de personagem-do-outro',
+    ])
+  })
+
+  it('jogador promovido a mestre passa a ver; rebaixado, deixa de ver', async () => {
+    await como(ARTHUR, `update public.perfis set papel = 'mestre' where id = '${BIA}'`)
+    expect(await segredosVistos(BIA)).toHaveLength(4)
+    await como(ARTHUR, `update public.perfis set papel = 'jogador' where id = '${BIA}'`)
+    expect(await segredosVistos(BIA)).toEqual(['segredo de jogador de personagem-da-bia'])
+  })
+})
+
+describe('permissões explícitas (sem acesso automático da API)', () => {
+  it('deslogado (anon) não tem permissão em nenhuma tabela', async () => {
+    for (const t of ['perfis', 'convites', 'fichas', 'fichas_privado']) {
+      await db.exec('set role anon')
+      await expect(db.query(`select 1 from public.${t}`)).rejects.toThrow(/permission denied/)
+      await db.exec('reset role')
+    }
+  })
+
+  it('RLS ligada em todas as tabelas', async () => {
+    const { rows } = await db.query<{ relname: string; relrowsecurity: boolean }>(
+      `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by 1`,
+    )
+    expect(rows).toEqual([
+      { relname: 'convites', relrowsecurity: true },
+      { relname: 'fichas', relrowsecurity: true },
+      { relname: 'fichas_privado', relrowsecurity: true },
+      { relname: 'perfis', relrowsecurity: true },
+    ])
   })
 })

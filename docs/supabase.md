@@ -12,7 +12,8 @@ nunca vai para o site nem para o git: o site só usa a chave pública.
 
 ## 2. Criar as tabelas e as regras de acesso
 1. No painel, abra *SQL Editor*, cole todo o conteúdo de `supabase/migrations/0001_fichas_online.sql` e rode.
-2. Ainda no SQL Editor, convide a si mesmo (troque pelo seu e-mail):
+2. O projeto tem o acesso automático da API a tabelas novas desligado: a migração concede cada permissão explicitamente (e o usuário deslogado não recebe nenhuma). Não ligue o acesso automático.
+3. Ainda no SQL Editor, convide a si mesmo (troque pelo seu e-mail):
    ```sql
    insert into public.convites (email) values ('seu-email@exemplo.com');
    ```
@@ -35,7 +36,7 @@ Opcional: traduza o modelo do e-mail "Magic Link" em *Authentication > Emails > 
 
 ## 6. Ligar o site ao projeto
 1. Copie `.env.example` para `.env.local` e preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
-2. No deploy (Vercel ou GitHub Actions), cadastre as mesmas duas variáveis no ambiente de build.
+2. No GitHub: *Settings > Secrets and variables > Actions > Secrets*, com os mesmos dois nomes. O workflow `deploy.yml` lê de lá no build.
 3. `npm run dev`, entre com o seu e-mail e clique no link que chegar.
 
 ## 7. Virar admin
