@@ -1,0 +1,48 @@
+{
+  "slug": "dakota",
+  "nome": "Dakota Han Moreira",
+  "jogador": "Arthur",
+  "tipo": "PJ",
+  "visibilidade": "publico",
+  "classe": { "valor": null, "pendente": true },
+  "nex": { "valor": null, "pendente": true },
+  "atributos": {
+    "AGI": { "valor": null, "pendente": true },
+    "FOR": { "valor": null, "pendente": true },
+    "INT": { "valor": null, "pendente": true },
+    "PRE": { "valor": null, "pendente": true },
+    "VIG": { "valor": null, "pendente": true }
+  },
+  "recursos": [
+    { "id": "pv", "nome": "PV", "max": null, "pendente": true },
+    { "id": "pd", "nome": "PD", "max": null, "pendente": true }
+  ],
+  "pericias": [],
+  "habilidades": [
+    {
+      "nome": "Segunda Chance",
+      "descricao": "Ao zerar a vida, volta de pé com PV cheio.",
+      "limite": "batalha",
+      "usos": 1,
+      "origem": "Graça da Dália, via Serafiel",
+      "visibilidade": "publico"
+    },
+    {
+      "nome": "Invocação angélica",
+      "descricao": "Reza em latim eclesiástico para invocar um anjo. Efeito decidido pela mestra.",
+      "limite": "sessao",
+      "usos": 1,
+      "visibilidade": "publico"
+    }
+  ],
+  "marcas_e_sequelas": [
+    { "nome": "Tatuagem \"Dália\"", "descricao": "Feita com a própria adaga, no braço.", "visibilidade": "publico" },
+    { "nome": "Marca da Dália", "descricao": "Brilha e arde perto de presença celestial.", "visibilidade": "publico" },
+    { "nome": "Indicador direito amputado", "descricao": "Permanente, após contato com a gosma preta.", "visibilidade": "publico" }
+  ],
+  "inventario": [
+    { "nome": "Espada com runas de Lugar Nenhum", "descricao": "Banhada em água benta e sangue.", "visibilidade": "publico" }
+  ],
+  "notas": [],
+  "historico": []
+}
