@@ -26,5 +26,5 @@ export default defineConfig({
   plugins: [react(), bloquearPrivado()],
   // Caminhos relativos: o build funciona em GitHub Pages (subpasta) ou Vercel sem ajuste.
   base: './',
-  test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'] },
+  test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'supabase/**/*.test.ts'] },
 })

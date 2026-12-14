@@ -12,8 +12,9 @@ Dono do projeto: Arthur (joga o **Dakota**). Estudante de Engenharia de Software
 - **Vite + React + TypeScript** com **CSS Modules** (escolhido na fase 1; sem dependência extra).
 - Dados das fichas em **JSON versionado** em `data/personagens/` — o repositório é a fonte da verdade.
 - Estado de sessão (PV atual, PE gasto, condições) salvo em `localStorage` por personagem, com botão "Resetar para a ficha".
-- Deploy estático (GitHub Pages ou Vercel). Sem backend na fase 1.
-- Fase 2 (só quando pedido): sincronização entre jogadores/mestra (ex.: Supabase) e login.
+- Deploy estático (GitHub Pages ou Vercel).
+- **Fase 2 (em andamento, decidida pelo Arthur em 2026-12-14):** Supabase com login por link mágico, só convidados entram, admin (Arthur) gerencia papéis `mestre`/`jogador` e convites. Código em `src/online/`, banco em `supabase/migrations/`, passo a passo em `docs/supabase.md`. Sem `.env.local` o site roda no modo da fase 1 (JSON do repositório).
+- No modo online a visibilidade é garantida pela RLS: parte `publico` em `fichas.dados`, blocos `jogador`/`mestre` em `fichas_privado`. Admin não vê bloco `mestre` (só o papel Mestre). Toda mudança de regra de acesso precisa de teste em `supabase/rls.test.ts`.
 
 ## Sistema da mesa
 - Base: **Ordem Paranormal**, com alterações da mestra. d20 para rolagens de simulação.
