@@ -10,7 +10,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "checar-emails": "node scripts/checar-emails.ts"
+    "checar-emails": "node scripts/checar-emails.ts",
+    "gerar-importacao": "node scripts/gerar-importacao.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
