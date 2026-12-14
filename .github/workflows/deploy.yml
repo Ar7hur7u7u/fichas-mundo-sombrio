@@ -28,10 +28,10 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          # Opcionais: defina em Settings > Secrets and variables > Actions > Variables.
-          # Sem elas o site publicado roda no modo da fase 1 (sem login).
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          # Settings > Secrets and variables > Actions > Secrets (a chave é a pública, mas fica
+          # guardada como secret a pedido do Arthur). Sem elas o site roda no modo da fase 1.
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
