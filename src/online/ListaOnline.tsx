@@ -8,7 +8,7 @@ import type { Perfil } from './useSessao.ts'
 
 type Linha = { slug: string; dono: string; arquivada: boolean; oculta: boolean; ficha: Ficha | null }
 
-export function ListaOnline({ perfil }: { perfil: Perfil }) {
+export function ListaOnline({ perfil, auditoria, somenteLeitura }: { perfil: Perfil; auditoria: boolean; somenteLeitura: boolean }) {
   const [linhas, setLinhas] = useState<Linha[] | { erro: string } | null>(null)
 
   useEffect(() => {
@@ -42,6 +42,7 @@ export function ListaOnline({ perfil }: { perfil: Perfil }) {
             {perfil.admin && <span className={s.selo}>host</span>}
           </span>
           {perfil.admin && <a className={s.botaoLink} href="#/usuarios">Usuários</a>}
+          {auditoria && <a className={s.botaoLink} href="#/auditoria">Auditoria</a>}
           <button type="button" className={f.botaoSecundario} onClick={() => supabase!.auth.signOut()}>Sair</button>
         </div>
       </header>
@@ -51,8 +52,8 @@ export function ListaOnline({ perfil }: { perfil: Perfil }) {
       {Array.isArray(linhas) && (
         <>
           <div className={s.barra}>
-            {!minhaAtiva && <a className={s.botaoPrincipal} href="#/nova">Criar minha ficha</a>}
-            {mestre && <a className={s.botaoLink} href="#/nova-npc">Novo NPC</a>}
+            {!somenteLeitura && !minhaAtiva && <a className={s.botaoPrincipal} href="#/nova">Criar minha ficha</a>}
+            {!somenteLeitura && mestre && <a className={s.botaoLink} href="#/nova-npc">Novo NPC</a>}
           </div>
           {ativas.length === 0 && <p className={s.dica}>Nenhuma ficha ainda.</p>}
           <Cards linhas={ativas} perfil={perfil} />

@@ -10,7 +10,7 @@ import type { Perfil } from './useSessao.ts'
 const QUEM: Record<string, string> = { dono: 'dono', mestre: 'mestra', host: 'host', sql: 'SQL Editor', outro: 'outro' }
 
 /** Ficha do banco + ações (editar, arquivar, ocultar) + histórico de alterações. */
-export function FichaOnline({ slug, perfil }: { slug: string; perfil: Perfil }) {
+export function FichaOnline({ slug, perfil, somenteLeitura = false }: { slug: string; perfil: Perfil; somenteLeitura?: boolean }) {
   const [estado, setEstado] = useState<{ c: FichaCarregada; h: LinhaHistorico[] } | { erro: string } | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
 
@@ -56,7 +56,7 @@ export function FichaOnline({ slug, perfil }: { slug: string; perfil: Perfil }) 
     await carregar()
   }
 
-  const acoes = (dono || mestre) && (
+  const acoes = !somenteLeitura && (dono || mestre) && (
     <div className={s.barra}>
       {c.arquivada && <span className={s.selo}>arquivada</span>}
       {c.oculta && <span className={s.selo}>oculta dos jogadores</span>}

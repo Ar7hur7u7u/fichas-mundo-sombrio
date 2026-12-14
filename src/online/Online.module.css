@@ -62,3 +62,4 @@
   border-radius: 0.5rem; border: 1px solid var(--vinho-claro); background: var(--vinho);
   color: var(--texto); text-decoration: none;
 }
+.somenteLeitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

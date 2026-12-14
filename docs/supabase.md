@@ -15,7 +15,7 @@ as migrações concedem cada permissão explicitamente. Não ligue o acesso auto
 
 ## 2. Migrações
 No *SQL Editor*, rode **em ordem** cada arquivo de `supabase/migrations/` que ainda não rodou
-(`0001_...`, `0002_...`, `0003_...`). Cada um roda uma vez só.
+(`0001_...` a `0004_...`). Cada um roda uma vez só.
 
 ## 3. Convites (seed local, fora do git)
 O repositório é público: **nenhum e-mail real** vai para arquivo versionado (o CI barra).
@@ -66,13 +66,24 @@ muda o próprio papel. Trocar de host: tire o admin de um e dê ao outro, pelo S
 |---|---|---|---|---|
 | Jogador | lê as visíveis; cria e edita a sua | só da própria ficha | não lê nem grava | só o próprio perfil |
 | Mestre | lê e edita todas; cria NPC; oculta/revela | todas | todas | só o próprio perfil |
-| Host | como jogador | como jogador | não | vê; muda o papel dos outros |
+| Host | como jogador | como jogador | não (só no modo suporte, auditado) | vê; muda o papel dos outros |
 
 - Uma ficha de PJ ativa por jogador. Ficha não se apaga: arquiva (e pode reativar).
 - NPC oculto: só a mestra vê até revelar.
 - Toda alteração vira linha em `historico_fichas` (campo, antes, depois, quem, quando), por trigger.
   Ninguém altera nem apaga o histórico, nem pelo SQL Editor. Cada linha tem o nível do bloco que mudou:
   o jogador não vê o histórico dos blocos "mestre".
+
+## Modo suporte (só o host)
+Em **Usuários**, o botão **Ver como** abre o site exatamente como aquele usuário vê (inclusive a
+mestra), com a faixa fixa "Modo suporte: vendo como X". Funciona no banco: enquanto a sessão de
+suporte está aberta, `usuario_efetivo()` devolve o usuário visto e as políticas RLS usam ele.
+- Começa em **somente leitura**. "Permitir edição" libera gravar; a edição entra no histórico
+  como feita pelo host (`autor_papel = 'host'`, `em_nome_de` = usuário visto).
+- Usuários e convites não mudam durante o suporte: saia primeiro.
+- Cada entrada e saída vira linha em `auditoria_suporte` (host, usuário visto, edição, início, fim).
+  A mestra lê tudo (tela **Auditoria**); ninguém altera nem apaga.
+- Qualquer outro usuário que chame `suporte_entrar` pela API recebe erro.
 
 ## Plano grátis
 Projeto sem uso por 7 dias é pausado; reative em um clique no painel.
